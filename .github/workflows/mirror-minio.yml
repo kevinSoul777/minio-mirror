@@ -1,0 +1,30 @@
+name: Mirror MinIO to GHCR
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Source tag from docker.io/minio/minio"
+        required: true
+        default: "latest"
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull amd64 MinIO and push to GHCR
+        run: |
+          SRC="docker.io/minio/minio:${{ inputs.tag }}"
+          DST="ghcr.io/${{ github.repository_owner }}/minio:${{ inputs.tag }}"
+          docker pull --platform linux/amd64 "$SRC"
+          docker tag "$SRC" "$DST"
+          docker push "$DST"
