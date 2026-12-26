@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Source tag from docker.io/minio/minio"
+        description: "Source tag for MinIO (e.g. latest or RELEASE.2025-02-18T16-25-55Z)"
         required: true
         default: "latest"
 
@@ -23,8 +23,22 @@ jobs:
 
       - name: Pull amd64 MinIO and push to GHCR
         run: |
-          SRC="docker.io/minio/minio:${{ inputs.tag }}"
-          DST="ghcr.io/${{ github.repository_owner }}/minio:${{ inputs.tag }}"
-          docker pull --platform linux/amd64 "$SRC"
-          docker tag "$SRC" "$DST"
-          docker push "$DST"
+          TAG="${{ inputs.tag }}"
+          DST="ghcr.io/${{ github.repository_owner }}/minio:${TAG}"
+
+          for SRC in \
+            "docker.io/minio/minio:${TAG}" \
+            "quay.io/minio/minio:${TAG}" \
+            "bitnami/minio:${TAG}"
+          do
+            echo "Trying $SRC ..."
+            if docker pull --platform linux/amd64 "$SRC"; then
+              docker tag "$SRC" "$DST"
+              docker push "$DST"
+              echo "Mirrored $SRC -> $DST"
+              exit 0
+            fi
+          done
+
+          echo "All upstream MinIO sources failed"
+          exit 1
